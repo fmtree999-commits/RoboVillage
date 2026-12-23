@@ -6,6 +6,10 @@ __pycache__/
 # C extensions
 *.so
 
+saves/
+lab_results/
+*.png
+
 # Distribution / packaging
 .Python
 build/
