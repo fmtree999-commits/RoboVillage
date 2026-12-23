@@ -32,6 +32,16 @@ class Robot:
         self.pursuing = None       # id of the robot a War unit is currently going after
         self.scan_cd = 0.0
         self.immunity = 0.0        # recently arrested: police leave you alone for a while
+        # body + role mobility (only active in scenarios with bodies/mobility switched on)
+        self.power = 6.0           # POWER + MIND (= wisdom) + SPEED always sum to the body budget (18)
+        self.speed = 6.0
+        self.hp_max = 100.0
+        self.skill = {}            # role -> 0..100 proficiency
+        self.rule_memory = {}      # role -> the cartridge rules it had when it last held that role
+        self.pending_role = None   # role being trained for
+        self.train_timer = 0.0
+        self.role_cd = 0.0         # no further role change until this runs out
+        self.offline_since = -1.0
         self.name = name
         self.rclass = rclass
         self.x, self.y = x, y
@@ -87,6 +97,10 @@ class Robot:
         self.adrenaline += adr * self.volatility * mult
         self.clamp_ccc()
 
+    @property
+    def mind(self):
+        return self.wisdom
+
     def is_confused(self):
         return self.dopamine > 70 and (self.cortisol > 70 or self.adrenaline > 70)
 
@@ -104,7 +118,10 @@ class Robot:
             "volatility", "dopamine", "cortisol", "adrenaline", "trauma", "state", "thought",
             "state_timer", "move_cooldown", "rogue_flag", "condemned", "blocked_ticks", "wp_timer",
             "dwell", "boost_timer", "action_cd", "build_progress", "carrying", "faction", "grievance",
-            "strike_timer", "pursuing", "scan_cd", "immunity")}
+            "strike_timer", "pursuing", "scan_cd", "immunity", "power", "speed", "hp_max", "pending_role",
+            "train_timer", "role_cd", "offline_since")}
+        d["skill"] = dict(self.skill)
+        d["rule_memory"] = {k: dict(v) for k, v in self.rule_memory.items()}
         d["uni_rules"] = dict(self.uni_rules)
         d["cls_rules"] = dict(self.cls_rules)
         d["known_faults"] = [list(f) for f in self.known_faults]
@@ -117,10 +134,12 @@ class Robot:
     def from_dict(cls, d):
         r = cls(d["id"], d["name"], d["rclass"], d["x"], d["y"], d["uni_rules"], d["cls_rules"], d["faction"])
         for k, v in d.items():
-            if k in ("uni_rules", "cls_rules", "known_faults", "target", "waypoint", "skip"):
+            if k in ("uni_rules", "cls_rules", "known_faults", "target", "waypoint", "skip", "skill", "rule_memory"):
                 continue
             setattr(r, k, v)
         r.known_faults = [tuple(f) for f in d["known_faults"]]
+        r.skill = dict(d["skill"])
+        r.rule_memory = {k: dict(v) for k, v in d["rule_memory"].items()}
         r.skip = {tuple(f): t for f, t in d.get("skip", [])}
         r.target = tuple(d["target"]) if d["target"] else None
         r.waypoint = tuple(d["waypoint"]) if d["waypoint"] else None
