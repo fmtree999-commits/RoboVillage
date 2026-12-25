@@ -292,15 +292,19 @@ class Simulation:
             return
         robot.blocked_ticks = 0
         robot.x, robot.y = nx, ny
-        robot.battery -= 0.12
+        robot.battery -= 0.12 * self.pace(robot)
+
+    def pace(self, r):
+        """Speed relative to an average body (6); always 1.0 without bodies."""
+        return r.speed / 6.0 if self.bodies else 1.0
 
     def squeeze_past(self, a, b):
         """Two robots in a standoff swap places (the stress was already paid while blocked)."""
         a.x, a.y, b.x, b.y = b.x, b.y, a.x, a.y
         a.blocked_ticks = b.blocked_ticks = 0
         a.thought = f"Squeezed past {b.name}"
-        a.battery -= 0.12
-        b.battery -= 0.12
+        a.battery -= 0.12 * self.pace(a)
+        b.battery -= 0.12 * self.pace(b)
         if not self._seen_standoff:
             self._seen_standoff = True
             self.log(f"FIRST STANDOFF: {a.name} and {b.name} had to squeeze past each other in a tight corridor", 1, "LIFE", (a.x, a.y))
@@ -315,7 +319,9 @@ class Simulation:
                 r.thought = "Bogged down in the flood!"
                 return
         if r.move_cooldown <= 0:
-            r.move_cooldown = speed_delay
+            # with bodies, carry the leftover time so small speed differences aren't lost between frames
+            carry = max(-dt, r.move_cooldown) if self.bodies else 0.0
+            r.move_cooldown = speed_delay / self.pace(r) + carry
             if w >= 0.25 and r.rclass == "SPY" and random.random() < 0.2:
                 r.add_ccc(cor=2.0, mult=self.stress_mult)   # wheels slip on the wet floor
                 self.popup(r.x, r.y, "SLIP", (150, 200, 255))
@@ -410,7 +416,7 @@ class Simulation:
 
     def revive_robot(self, r):
         r.battery = max(r.battery, 60.0)
-        r.hp = max(r.hp, 60.0)
+        r.hp = max(r.hp, 0.60 * r.hp_max)
         r.state = "IDLE"
         r.rogue_flag = False
         self.emit("rescue", x1=r.x, y1=r.y, x2=r.x, y2=r.y)
@@ -547,7 +553,7 @@ class Simulation:
         env = self.env
         if r.move_cooldown > 0.0:
             return
-        r.move_cooldown = 0.2
+        r.move_cooldown = 0.2 / self.pace(r)
         seen, queue = {(r.x, r.y)}, deque([((r.x, r.y), None, 0)])
         while queue:
             (cx, cy), first, depth = queue.popleft()
@@ -686,14 +692,14 @@ class Simulation:
             r.thought = "PANIC: All charging pads offline!"
 
         # Damage repair at a maintenance bench
-        if r.hp < 60.0 or (r.state == "HEALING" and r.hp < 95.0):
+        if r.hp < 0.60 * r.hp_max or (r.state == "HEALING" and r.hp < 0.95 * r.hp_max):
             benches = [t for t in self.tiles_of("BENCH") if t.powered]
             if benches:
                 bench = min(benches, key=lambda t: abs(t.x - r.x) + abs(t.y - r.y))
                 if adjacent(bench.x, bench.y, r.x, r.y):
                     r.state = "HEALING"
                     r.thought = f"Bench repairs ({r.hp:.0f} HP)"
-                    r.hp = min(100.0, r.hp + 10.0 * dt)
+                    r.hp = min(r.hp_max, r.hp + 10.0 * dt)
                     r.add_ccc(dop=1.5 * dt)
                     if random.random() < 6 * dt:
                         self.emit("heal", x=bench.x, y=bench.y)
@@ -736,7 +742,7 @@ class Simulation:
         r.scan_cd -= dt
         if r.scan_cd > 0:
             return
-        r.scan_cd = 0.25
+        r.scan_cd = 0.25 / self.roles.efficiency(r)
         nosy = r.rclass == "SPY" and r.cls_rules["style"] == "NOSY"
         radius = self.env.sight_radius(r, 7 if nosy else 4)
         signal = self.env.signal(r.x, r.y)
@@ -838,7 +844,7 @@ class Simulation:
         r.move_cooldown -= dt
         if r.move_cooldown > 0:
             return
-        r.move_cooldown = 0.14
+        r.move_cooldown = 0.14 / self.pace(r)
         best, best_d = None, self.dist(r, other)
         for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             nx, ny = r.x + dx, r.y + dy
@@ -848,7 +854,7 @@ class Simulation:
                     best, best_d = (nx, ny), d
         if best:
             r.x, r.y = best
-            r.battery -= 0.12
+            r.battery -= 0.12 * self.pace(r)
 
     def nearest_signal_tile(self, r):
         best, bd = None, 10 ** 9
@@ -876,7 +882,7 @@ class Simulation:
                 r.thought = f"Rescuing stranded {peer.name}"
                 if adjacent(peer.x, peer.y, r.x, r.y):
                     peer.battery = 50.0
-                    peer.hp = max(50.0, peer.hp)
+                    peer.hp = max(0.50 * peer.hp_max, peer.hp)
                     peer.state = "IDLE"
                     r.battery -= 8.0
                     r.add_ccc(dop=15.0)
@@ -972,6 +978,7 @@ class Simulation:
                 rate, drain = rate * 1.7, drain * 1.5
         if r.boost_timer > 0:
             rate *= 1.25
+        rate *= self.roles.efficiency(r)
 
         r.state = "WORKING"
         r.thought = f"Repairing {tile.kind} ({tile.health:.0f}%)"
@@ -1136,6 +1143,7 @@ class Simulation:
 
         if r.action_cd > 0:
             return True
+        strength *= self.roles.efficiency(r)
         if method == "MENTOR":
             r.action_cd = 1.0
             target.add_ccc(dop=14.0 * strength, cor=-12.0 * strength, adr=-10.0 * strength)
@@ -1155,7 +1163,7 @@ class Simulation:
             self.emit("audit", x1=r.x, y1=r.y, x2=target.x, y2=target.y)
             self.popup(target.x, target.y, "FASTER!", (255, 140, 120))
         else:
-            r.action_cd = 20.0
+            r.action_cd = 20.0 / self.roles.efficiency(r)
             self.tyrant_rewrite(r, target)
         return True
 
@@ -1242,7 +1250,7 @@ class Simulation:
             return True
 
         if mode == "intervene":
-            target.state, target.state_timer, target.pursuing = "STUNNED", 5.0, None
+            target.state, target.state_timer, target.pursuing = "STUNNED", 5.0 * self.roles.efficiency(r), None
             r.add_ccc(dop=6.0)
             pol.incident(8.0, "intervention")
             self.emit("stun", x1=r.x, y1=r.y, x2=target.x, y2=target.y, color=FACTION_COLORS["COM"])
@@ -1255,6 +1263,7 @@ class Simulation:
 
         was_condemned = target.condemned
         target.state, target.state_timer = "STUNNED", (4.0 if mode == "arrest" else (5.0 if mode == "foe" else 6.0))
+        target.state_timer *= self.roles.efficiency(r)
         target.rogue_flag = False
         target.condemned = False
         target.adrenaline = 20.0 if mode == "rogue" else min(target.adrenaline, 35.0)
@@ -1262,7 +1271,7 @@ class Simulation:
         incident = {"rogue": 1.5, "arrest": 6.0, "foe": 3.0}[mode]
         target.immunity = {"arrest": 45.0, "foe": 15.0, "rogue": 20.0}[mode]
         if style == "DISMANTLER" and mode != "arrest":     # dismantling is for rogues and enemies, not suspects
-            target.hp -= 35.0
+            target.hp -= 35.0 * self.roles.efficiency(r)
             target.battery = max(0.0, target.battery - 20.0)
             self.popup(target.x, target.y, "DISMANTLED", (255, 120, 90))
             incident += 4.0

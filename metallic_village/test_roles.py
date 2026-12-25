@@ -34,5 +34,25 @@ check("offline mid-course resets to a novice fixer",
 s.revive_robot(r); run(s, r, 45)
 check("revived robot does not resume the course", r.rclass != "GOVERNOR" and r.pending_role is None)
 
+s, r = fresh()
+for o, top in ((r, 124.0), (s.robots[0], 88.0)):
+    o.hp_max, o.hp = top, 0.0
+    s.revive_robot(o)
+    check(f"revive restores 60% of {top:.0f} max HP", abs(o.hp - 0.6 * top) < 1e-9)
+
+def travel(speed):
+    s = Simulation(seed=3, scenario={**BP.get_scenario("classic"), "bodies": True})
+    r = s.robots[0]
+    r.speed, steps, battery = float(speed), [0], r.battery
+    s.step_toward = lambda *a: steps.__setitem__(0, steps[0] + 1)
+    for _ in range(600):
+        s.move_robot(r, 0, 0, 1 / 30)
+    return steps[0]
+
+slow, mid, fast = travel(4), travel(6), travel(7)
+check(f"each point of speed counts ({slow} < {mid} < {fast} steps)", slow < mid < fast)
+s = Simulation(seed=3, scenario="classic")
+check("no body effects without bodies", all(s.pace(o) == 1.0 and s.roles.efficiency(o) == 1.0 for o in s.robots))
+
 print(f"\n{sum(results)}/{len(results)} passed")
 sys.exit(0 if all(results) else 1)
