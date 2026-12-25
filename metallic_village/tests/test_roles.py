@@ -95,5 +95,20 @@ medic.x, medic.y = peer.x, peer.y
 s.behave_repairer(medic, 0.1)
 check("a rescue also resets", peer.state == "IDLE" and peer.rclass in ("PIPE", "ELECTRIC") and peer.skill == {peer.rclass: 15.0})
 
+def bodies_of(sim, faction):
+    return [(o.power, o.wisdom, o.speed) for o in sim.robots if o.faction == faction]
+
+for name in ("classic_mobile", "arena_bodies", "arena_mobile"):
+    s = Simulation(seed=3, scenario=name)
+    for _ in range(600):
+        s.update(0.05)
+    check(f"{name} runs, bodies vary and stay on budget",
+          len({o.power for o in s.robots}) > 2 and all(abs(o.power + o.wisdom + o.speed - 18) < 1e-6 for o in s.robots))
+    check(f"{name} mobility flag", s.mobility == name.endswith("mobile") and s.bodies)
+    if name.startswith("arena"):
+        s = Simulation(seed=3, scenario=name)
+        check(f"{name} gives both colonies the same bodies", bodies_of(s, "DIR") == bodies_of(s, "COM"))
+check("classic has every switch off", not (Simulation(seed=3).bodies or Simulation(seed=3).mobility))
+
 print(f"\n{sum(results)}/{len(results)} passed")
 sys.exit(0 if all(results) else 1)
