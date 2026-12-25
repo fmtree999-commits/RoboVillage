@@ -47,6 +47,14 @@ def random_body(r):
     set_body(r, power, r.wisdom, remaining - power)
 
 
+def refit_body(r, power, speed):
+    """Keep this mind, and share the rest of the budget between power and speed in the given proportion."""
+    rest = BUDGET - r.wisdom
+    lo, hi = max(3.0, rest - 12.0), min(12.0, rest - 3.0)
+    p = max(lo, min(hi, rest * power / (power + speed)))
+    set_body(r, p, r.wisdom, rest - p)
+
+
 class RoleMarket:
     def __init__(self, sim):
         self.sim = sim
@@ -197,17 +205,20 @@ class RoleMarket:
         sim.log(f"{r.name} completes training: now a {role} (skill {r.skill[role]:.0f}%)", 1, "LIFE", (r.x, r.y))
 
     def reboot(self, r):
-        """Offline mid-course: the course and all learned skills are lost, back to the bottom rung as a novice."""
+        """Re-activated (rescued or rebuilt): training and skills are lost; an elite drops to the bottom rung."""
         sim = self.sim
         old = r.rclass
-        if old not in FIXERS:
+        # only demote where the market can promote again; otherwise the job would be lost for good
+        climbable = (sim.mobility and r.faction in self.seats
+                     and sim.doctrine(r.faction, "role_policy", "assign") != "fixed")
+        if climbable and old in ELITE:
             seats = sim.doctrine(r.faction, "seats", self.seats.get(r.faction, {}))
             have = Counter(o.rclass for o in sim.robots if o is not r and o.faction == r.faction)
             r.rclass = max(FIXERS, key=lambda k: seats.get(k, 0) - have[k])
             r.cls_rules = dict(BP.STANDARD_RULES[r.rclass][1])
         r.skill, r.rule_memory = {r.rclass: 15.0}, {}
         r.pending_role, r.train_timer, r.role_cd = None, 0.0, 0.0
-        sim.log(f"RESET: {r.name} lost its training and reboots as a novice {r.rclass}", 2, "LIFE", (r.x, r.y))
+        sim.log(f"RESET: {r.name} is re-activated reset: a novice {r.rclass}", 2, "LIFE", (r.x, r.y))
         sim.role_log.append((round(sim.time, 1), r.name, old, r.rclass, "reset"))
 
     # ------------------------------------------------------------------ serialisation

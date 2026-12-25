@@ -35,7 +35,7 @@ class Simulation:
     MAX_ROBOTS = 20
     BUILD_TIME = 14.0
     PATCH_LEVEL = 70.0
-    SAVE_VERSION = 6
+    SAVE_VERSION = 7
 
     def __init__(self, seed=None, populate=True, difficulty=None, scenario="classic", fair_order=True):
         if seed is not None:
@@ -417,6 +417,8 @@ class Simulation:
     def revive_robot(self, r):
         r.battery = max(r.battery, 60.0)
         r.hp = max(r.hp, 0.60 * r.hp_max)
+        if self.bodies:
+            self.roles.reboot(r)             # anything re-activated comes back reset
         r.state = "IDLE"
         r.rogue_flag = False
         self.emit("rescue", x1=r.x, y1=r.y, x2=r.x, y2=r.y)
@@ -578,8 +580,6 @@ class Simulation:
                 self.popup(r.x, r.y, "OFFLINE", (160, 160, 175))
                 if self.mobility:
                     r.offline_since = self.time
-                if r.pending_role:                   # a reboot mid-course is a reset
-                    self.roles.reboot(r)
             r.state = "OFFLINE"
             r.rogue_flag = False
             r.target = None
@@ -884,6 +884,8 @@ class Simulation:
                     peer.battery = 50.0
                     peer.hp = max(0.50 * peer.hp_max, peer.hp)
                     peer.state = "IDLE"
+                    if self.bodies:
+                        self.roles.reboot(peer)
                     r.battery -= 8.0
                     r.add_ccc(dop=15.0)
                     peer.grievance = max(0.0, peer.grievance - 10.0)
@@ -1292,9 +1294,12 @@ class Simulation:
         if victim not in self.robots:
             return
         self.robots.remove(victim)
-        self.scrap.append({"x": victim.x, "y": victim.y, "rclass": victim.rclass, "name": victim.name,
-                           "uni": dict(victim.uni_rules), "cls": dict(victim.cls_rules),
-                           "wisdom": victim.wisdom, "volatility": victim.volatility, "faction": victim.faction})
+        record = {"x": victim.x, "y": victim.y, "rclass": victim.rclass, "name": victim.name,
+                  "uni": dict(victim.uni_rules), "cls": dict(victim.cls_rules),
+                  "wisdom": victim.wisdom, "volatility": victim.volatility, "faction": victim.faction}
+        if self.bodies:
+            record.update(power=victim.power, speed=victim.speed)
+        self.scrap.append(record)
         self.stats["scrapped"] += 1
         self.emit("scrap", x=victim.x, y=victim.y)
         self.popup(victim.x, victim.y, "SCRAPPED", (255, 90, 60))
@@ -1382,6 +1387,10 @@ class Simulation:
             new.wisdom, new.volatility = min(9, s["wisdom"] + 2), max(0.7, s["volatility"] * 0.85)
         elif style == "RUSHED":
             new.wisdom, new.volatility = max(3, s["wisdom"] - 1), min(1.4, s["volatility"] * 1.15)
+        if self.bodies:
+            if style != "EXPERIMENTAL":                          # a new design keeps its random body
+                ROLE.refit_body(new, s.get("power", new.power), s.get("speed", new.speed))
+            self.roles.reboot(new)
         r.carrying, r.build_progress, r.state = None, 0.0, "IDLE"
         r.add_ccc(dop=20.0)
         self.stats["built"] += 1
@@ -1431,6 +1440,7 @@ class Simulation:
             "scrap": self.scrap, "logs": list(self.logs), "story": self.story_feed,
             "history": [list(h) for h in self.history],
             "env": self.env.to_dict(), "pol": self.pol.to_dict(),
+            "roles": self.roles.to_dict(), "role_log": [list(e) for e in self.role_log],
             "selected": self.selected_robot.id if self.selected_robot else None,
             "rng": [state[0], list(state[1]), state[2]],
         }
@@ -1460,6 +1470,8 @@ class Simulation:
         sim.history.extend(tuple(h) for h in d["history"])
         sim.env.load(d["env"])
         sim.pol.load(d["pol"])
+        sim.roles.load(d["roles"])
+        sim.role_log = [tuple(e) for e in d["role_log"]]
         sim.selected_robot = next((r for r in sim.robots if r.id == d["selected"]),
                                   sim.robots[0] if sim.robots else None)
         if d.get("rng"):
