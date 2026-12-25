@@ -98,4 +98,18 @@ for _ in range(60 * 8): g.step(1 / 30)
 ok("colony-lost state reached", g.sim.ended is not None); g.draw(); pygame.image.save(g.screen, "end_screen.png"); ok("end screen renders", True)
 g.new(); ok("NEW starts a fresh colony on the same difficulty", g.sim.ended is None and g.sim.difficulty == "EASY" and g.sim.time == 0)
 
+# roles on screen
+import main as M
+import pygame
+g2 = M.Game(seed=3, scenario="classic_mobile", sound=False)
+rb = next(o for o in g2.sim.robots if o.rclass == "SPY")
+g2.sim.selected_robot = rb
+g2.sim.roles.begin_training(rb, "GOVERNOR", "promoted")
+for _ in range(10):
+    g2.step(1 / 30)
+g2.ui.draw(g2.screen, g2.fx)
+ok("trainee shows the training emote", g2.ui.robot_emote(rb)[0] == "^^")
+ok("promote event has a sound", "promote" in __import__("audio").SOUND_FOR_EVENT)
+pygame.image.save(g2.screen, "/tmp/roles.png")
+
 print(f"\n{sum(results)}/{len(results)} passed"); sys.exit(0 if all(results) else 1)
