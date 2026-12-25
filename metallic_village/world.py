@@ -211,14 +211,17 @@ class Simulation:
                                  f"{entry['territory']} only has {len(spawns)} spawn points")
             if colony.get("doctrine"):
                 self.doctrines[colony["faction"]] = dict(colony["doctrine"])
-            for spec, (x, y) in zip(colony["robots"], spawns):
+            for slot, (spec, (x, y)) in enumerate(zip(colony["robots"], spawns)):
                 name = spec.get("name") or self.next_name(spec["class"])
                 r = self.add_robot(name, spec["class"], x, y, spec["uni"], spec["cls"], colony["faction"])
                 if colony.get("normalize"):       # identical bodies for controlled experiments
                     r.wisdom, r.volatility, r.battery = 6, 1.0, 90.0
                     r.dopamine, r.cortisol, r.adrenaline = 50.0, 20.0, 20.0
                     if self.bodies:
-                        ROLE.set_body(r, 6, 6, 6)     # hp_max = 100, same as without bodies
+                        if self.scenario.get("varied_bodies"):
+                            ROLE.slot_body(r, slot)       # varied, but the same set for every colony
+                        else:
+                            ROLE.set_body(r, 6, 6, 6)     # hp_max = 100, same as without bodies
                 for k, v in (spec.get("stats") or {}).items():
                     setattr(r, k, v)
                 if self.bodies and not colony.get("normalize") and spec.get("stats"):

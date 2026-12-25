@@ -38,9 +38,16 @@ def set_body(r, power, mind, speed):
     r.hp = r.hp_max
 
 
-def random_body(r):
+def slot_body(r, slot):
+    """Varied mind and body chosen by a robot's place in its colony, so mirrored colonies get identical sets."""
+    rng = random.Random(104729 * (slot + 1))
+    r.wisdom = rng.randint(3, 9)
+    random_body(r, key=slot)
+
+
+def random_body(r, key=None):
     """A random split of the budget.  Uses its own RNG so the main simulation stream is untouched."""
-    rng = random.Random(7919 * r.id + 13)
+    rng = random.Random(7919 * (r.id if key is None else key) + 13)
     remaining = BUDGET - r.wisdom
     lo, hi = max(3, int(remaining) - 12), min(12, int(remaining) - 3)
     power = rng.randint(lo, hi)
