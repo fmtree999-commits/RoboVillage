@@ -55,6 +55,16 @@ key(pygame.K_o); ok("...and POWER", ui.overlay == "POWER"); frame(2); key(pygame
 key(pygame.K_c); ok("C cycles the feed tab", ui.feed_tab == 1); key(pygame.K_c); key(pygame.K_c); ok("...wraps round", ui.feed_tab == 0)
 key(pygame.K_d); ok("D changes difficulty", sim.difficulty == "NORMAL"); key(pygame.K_d); key(pygame.K_d); ok("...cycles back to EASY", sim.difficulty == "EASY")
 
+# robot list
+def press(p): ui.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=p, button=1))
+frame(1); name_btn = ui.buttons[-1][0]
+press(name_btn.center); frame(1); ok("name button opens the robot list", ui.show_roster)
+ok("list has a row per robot", ui.roster_rect.h >= 22 * len(sim.robots))
+want = sorted(sim.robots, key=lambda o: (o.faction, o.id))[-1]
+press(ui.buttons[len(sim.robots) - 1][0].center); ok("picking a row selects and closes", sim.selected_robot is want and not ui.show_roster)
+frame(1); press(name_btn.center); frame(1); press(name_btn.center); ok("name button closes it again", not ui.show_roster)
+press(name_btn.center); frame(1); key(pygame.K_ESCAPE); ok("ESC closes the list", not ui.show_roster)
+
 # panel buttons (find by label geometry: the 5 rule buttons are 262 wide)
 frame(1); rr = sim.selected_robot; before = dict(rr.uni_rules)
 rect = next(rc for rc, cb in ui.buttons if rc.width == 262 and rc.y > 150)
