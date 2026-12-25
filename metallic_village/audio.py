@@ -9,11 +9,11 @@ RATE = 22050
 
 SOUND_FOR_EVENT = {"weld": "weld", "spark": "weld", "stun": "zap", "rescue": "rescue", "hit": "hit",
                    "overflow": "alarm", "mutation": "mutate", "scrap": "boom", "built": "built",
-                   "fixed": "fixed", "blown": "blown", "mentor": "mentor", "audit": "mentor",
+                   "fixed": "fixed", "blown": "blown", "promote": "promote", "mentor": "mentor", "audit": "mentor",
                    "explosion": "boom", "disaster": "alarm", "blackout": "down", "treaty": "built",
                    "stage": "alarm", "colony_lost": "down"}
 VOLUME = {"weld": 0.12, "zap": 0.35, "rescue": 0.4, "hit": 0.35, "alarm": 0.35, "mutate": 0.35,
-          "boom": 0.5, "down": 0.45, "built": 0.4, "fixed": 0.3, "blown": 0.35, "mentor": 0.18, "click": 0.3}
+          "boom": 0.5, "down": 0.45, "built": 0.4, "fixed": 0.3, "blown": 0.35, "mentor": 0.18, "click": 0.3, "promote": 0.4}
 
 
 def _wave(shape, phase):
@@ -61,6 +61,7 @@ class Audio:
                 "fixed": _tones([(784, 784, 0.07), (1047, 1047, 0.12)], "tri"),
                 "blown": _tones([(900, 100, 0.2)], noise=0.6),
                 "mentor": _tones([(660, 880, 0.12)], "tri"),
+                "promote": _tones([(392, 392, 0.08), (523, 523, 0.08), (784, 784, 0.18)], "tri"),
                 "down": _tones([(440, 110, 0.7)], "tri"),
                 "click": _tones([(1200, 1200, 0.02)]),
             }
