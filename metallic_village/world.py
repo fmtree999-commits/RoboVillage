@@ -464,6 +464,8 @@ class Simulation:
         for r in order:
             if r in self.robots:
                 self.update_robot(r, dt)
+            if self.bodies:
+                self.roles.practice(r, dt)
         glide = min(1.0, 12.0 * dt)
         for r in self.robots:
             r.vx += (r.x - r.vx) * glide
@@ -568,6 +570,10 @@ class Simulation:
                 self.log(f"OFFLINE: {r.name} ({why})", 1, "LIFE", (r.x, r.y))
                 self.stats["offline_events"] += 1
                 self.popup(r.x, r.y, "OFFLINE", (160, 160, 175))
+                if self.mobility:
+                    r.offline_since = self.time
+                if r.pending_role:                   # a reboot mid-course is a reset
+                    self.roles.reboot(r)
             r.state = "OFFLINE"
             r.rogue_flag = False
             r.target = None
@@ -577,6 +583,7 @@ class Simulation:
         r.boost_timer = max(0.0, r.boost_timer - dt)
         r.action_cd = max(0.0, r.action_cd - dt)
         r.immunity = max(0.0, r.immunity - dt)
+        r.role_cd = max(0.0, r.role_cd - dt)
 
         if self.hazard_effects(r, dt):
             return
@@ -597,6 +604,15 @@ class Simulation:
 
         if r.battery < 22.0:
             r.add_ccc(cor=1.8 * dt, mult=self.stress_mult)
+
+        # Retraining: helpless until the course ends (a stun only pauses it)
+        if r.pending_role:
+            r.state = "TRAINING"
+            r.train_timer -= dt
+            r.thought = f"Retraining as {r.pending_role}: {max(0.0, r.train_timer):.0f}s"
+            if r.train_timer <= 0:
+                self.roles.apply_role(r, r.pending_role)
+            return
 
         # CCC Overflow
         if r.state != "OVERFLOW" and (r.cortisol >= 100 or r.adrenaline >= 100):

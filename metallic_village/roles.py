@@ -196,6 +196,20 @@ class RoleMarket:
         sim.popup(r.x, r.y, role, (255, 235, 140))
         sim.log(f"{r.name} completes training: now a {role} (skill {r.skill[role]:.0f}%)", 1, "LIFE", (r.x, r.y))
 
+    def reboot(self, r):
+        """Offline mid-course: the course and all learned skills are lost, back to the bottom rung as a novice."""
+        sim = self.sim
+        old = r.rclass
+        if old not in FIXERS:
+            seats = sim.doctrine(r.faction, "seats", self.seats.get(r.faction, {}))
+            have = Counter(o.rclass for o in sim.robots if o is not r and o.faction == r.faction)
+            r.rclass = max(FIXERS, key=lambda k: seats.get(k, 0) - have[k])
+            r.cls_rules = dict(BP.STANDARD_RULES[r.rclass][1])
+        r.skill, r.rule_memory = {r.rclass: 15.0}, {}
+        r.pending_role, r.train_timer, r.role_cd = None, 0.0, 0.0
+        sim.log(f"RESET: {r.name} lost its training and reboots as a novice {r.rclass}", 2, "LIFE", (r.x, r.y))
+        sim.role_log.append((round(sim.time, 1), r.name, old, r.rclass, "reset"))
+
     # ------------------------------------------------------------------ serialisation
     def to_dict(self):
         return {"seats": self.seats, "clock": self.clock,
