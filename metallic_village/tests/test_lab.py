@@ -92,4 +92,15 @@ row = lab.run_scenario(("arena_mirror", 7, 2, None, True)); row2 = lab.run_scena
 ok("a lab run is reproducible from its seed", row == row2)
 ok("lab rows carry per-colony metrics", all(k in row for k in ("repairs_DIR", "repairs_COM", "work_DIR", "uptime_COM", "stress_DIR")))
 
+# the same seed must give the same game in a new process, whatever Python's hash seed is
+import os, subprocess, sys
+code = ("import sys, json; sys.path.insert(0, '.'); from world import Simulation\n"
+        "s = Simulation(seed=42, scenario='arena_militarist_vs_cooperative', difficulty='HARD')\n"
+        "for _ in range(18000): s.update(0.05)\n"
+        "print(json.dumps(s.to_dict(), sort_keys=True))")
+root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+runs = [subprocess.run([sys.executable, "-c", code], cwd=root, capture_output=True, text=True,
+                       env={**os.environ, "PYTHONHASHSEED": h}).stdout.splitlines()[-1:] for h in ("0", "1")]
+ok("same seed, same game in separate processes", bool(runs[0]) and runs[0] == runs[1])
+
 print(f"\n{sum(results)}/{len(results)} passed"); sys.exit(0 if all(results) else 1)
