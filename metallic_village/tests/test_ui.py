@@ -55,6 +55,16 @@ key(pygame.K_o); ok("...and POWER", ui.overlay == "POWER"); frame(2); key(pygame
 key(pygame.K_c); ok("C cycles the feed tab", ui.feed_tab == 1); key(pygame.K_c); key(pygame.K_c); ok("...wraps round", ui.feed_tab == 0)
 key(pygame.K_d); ok("D changes difficulty", sim.difficulty == "NORMAL"); key(pygame.K_d); key(pygame.K_d); ok("...cycles back to EASY", sim.difficulty == "EASY")
 
+# robot list
+def press(p): ui.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=p, button=1))
+frame(1); name_btn = ui.buttons[-1][0]
+press(name_btn.center); frame(1); ok("name button opens the robot list", ui.show_roster)
+ok("list has a row per robot", ui.roster_rect.h >= 22 * len(sim.robots))
+want = sorted(sim.robots, key=lambda o: (o.faction, o.id))[-1]
+press(ui.buttons[len(sim.robots) - 1][0].center); ok("picking a row selects and closes", sim.selected_robot is want and not ui.show_roster)
+frame(1); press(name_btn.center); frame(1); press(name_btn.center); ok("name button closes it again", not ui.show_roster)
+press(name_btn.center); frame(1); key(pygame.K_ESCAPE); ok("ESC closes the list", not ui.show_roster)
+
 # panel buttons (find by label geometry: the 5 rule buttons are 262 wide)
 frame(1); rr = sim.selected_robot; before = dict(rr.uni_rules)
 rect = next(rc for rc, cb in ui.buttons if rc.width == 262 and rc.y > 150)
@@ -87,5 +97,19 @@ for r in sim.robots: r.state = "OFFLINE"; r.battery = 0
 for _ in range(60 * 8): g.step(1 / 30)
 ok("colony-lost state reached", g.sim.ended is not None); g.draw(); pygame.image.save(g.screen, "end_screen.png"); ok("end screen renders", True)
 g.new(); ok("NEW starts a fresh colony on the same difficulty", g.sim.ended is None and g.sim.difficulty == "EASY" and g.sim.time == 0)
+
+# roles on screen
+import main as M
+import pygame
+g2 = M.Game(seed=3, scenario="classic_mobile", sound=False)
+rb = next(o for o in g2.sim.robots if o.rclass == "SPY")
+g2.sim.selected_robot = rb
+g2.sim.roles.begin_training(rb, "GOVERNOR", "promoted")
+for _ in range(10):
+    g2.step(1 / 30)
+g2.ui.draw(g2.screen, g2.fx)
+ok("trainee shows the training emote", g2.ui.robot_emote(rb)[0] == "^^")
+ok("promote event has a sound", "promote" in __import__("audio").SOUND_FOR_EVENT)
+pygame.image.save(g2.screen, "/tmp/roles.png")
 
 print(f"\n{sum(results)}/{len(results)} passed"); sys.exit(0 if all(results) else 1)
