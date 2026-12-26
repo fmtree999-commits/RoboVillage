@@ -5,6 +5,7 @@ import pygame
 
 from config import *  # noqa: F401,F403
 from sprites import build_sprite_library
+import roles as ROLE
 
 T = TILE_SIZE
 ZOOMS = [1.0, 1.5, 2.0, 3.0]
@@ -77,6 +78,8 @@ class UI:
         self.show_mood = True
         self.all_bubbles = False
         self.show_help = False
+        self.show_roster = False
+        self.roster_rect = pygame.Rect(0, 0, 0, 0)
         self.toast_text, self.toast_t = "", 0.0
         self.world = pygame.Surface((MAP_PX, MAP_PX))
         self.haz = pygame.Surface((MAP_PX, MAP_PX), pygame.SRCALPHA)
@@ -97,6 +100,13 @@ class UI:
 
     def select(self, r):
         self.sim.selected_robot = r
+
+    def toggle_roster(self):
+        self.show_roster = not self.show_roster
+
+    def pick_robot(self, r):
+        self.select(r)
+        self.show_roster = False
 
     def cycle_robot(self, step):
         rs = self.sim.robots
@@ -139,6 +149,10 @@ class UI:
             self.mouse = e.pos
         elif e.type == pygame.MOUSEBUTTONDOWN:
             self.mouse = e.pos
+            if self.show_roster and e.button == 1 and not self.roster_rect.collidepoint(e.pos):
+                self.show_roster = False      # clicking elsewhere closes the list (and still does its job)
+                if self.buttons and self.buttons[-1][0].collidepoint(e.pos):
+                    return                    # ...except on the name button, which would reopen it
             if e.pos[0] < MAP_PX:
                 self.on_map_click(e)
             elif e.button == 1:
@@ -196,6 +210,7 @@ class UI:
             self.show_help = not self.show_help
         elif k == pygame.K_ESCAPE:
             self.tool, self.drag, self.show_help = "SELECT", None, False
+            self.show_roster = False
             self.set_follow(False)
 
     def on_map_click(self, e):
@@ -378,6 +393,8 @@ class UI:
             return "X", (255, 90, 90)
         if r.is_confused():
             return "?", (255, 130, 255)
+        if r.state == "TRAINING":
+            return "^^", (255, 235, 140)
         if r.state in ("OFFLINE", "STUNNED", "CHARGING"):
             return "zZ", (250, 215, 70)
         if r.state == "HEALING":
@@ -501,6 +518,7 @@ class UI:
             ("METALLIC VILLAGE - CONTROLS", (110, 210, 255)),
             ("SPACE pause   1/2/3 speed (1x 3x 6x)   TAB next robot", TEXT_MAIN),
             ("Click robot select | drag it to move it | right-click = follow", TEXT_MAIN),
+            ("Click the name at the top of the panel for a list of robots", TEXT_MAIN),
             ("Wheel / Z / X zoom   Arrows pan   F follow cam", TEXT_MAIN),
             ("T cycle tool: SELECT / BREAK / FIX / ZAP", TEXT_MAIN),
             ("O overlay: WiFi coverage / power   C feed tab   D difficulty", TEXT_MAIN),
@@ -514,6 +532,7 @@ class UI:
             ("shocks electricians; sparks ignite gas. PIPE robots are waterproof.", TEXT_DIM),
             ("Square pip on a robot: gold = Directorate, green = Commons.", TEXT_DIM),
             ("!!! rogue  || strike  ? confused  X condemned  zZ down  + working", TEXT_DIM),
+            ("^^ retraining (helpless until the course ends)", TEXT_DIM),
         ]
         w, h = 470, len(lines) * 17 + 16
         x, y = (MAP_PX - w) // 2, 70
@@ -627,7 +646,11 @@ class UI:
         if not r:
             return y
         ccol = CLASS_COLORS[r.rclass]
+        head = pygame.Rect(x - 3, y - 3, w + 3, 20)     # the name opens the robot list
+        pygame.draw.rect(screen, (36, 40, 52), head, border_radius=3)
+        pygame.draw.rect(screen, (80, 90, 115), head, 1, border_radius=3)
         screen.blit(self.font_md.render(f"{r.name} [{r.rclass}]", True, ccol), (x, y))
+        pygame.draw.polygon(screen, TEXT_MAIN, [(head.right - 16, y + 4), (head.right - 6, y + 4), (head.right - 11, y + 10)])
         fc = FACTION_COLORS.get(r.faction, TEXT_DIM)
         screen.blit(self.font_sm.render(f"{FACTION_NAMES[r.faction]}  grv {r.grievance:.0f}", True, fc), (x, y + 18))
         y += 35
@@ -640,8 +663,13 @@ class UI:
         for val, col, label in ((r.battery, (70, 200, 110), "BATTERY"), (r.hp, (210, 120, 90), "HP"),
                                 (r.dopamine, (65, 175, 245), "DOPAMINE"), (r.cortisol, (240, 195, 50), "CORTISOL"),
                                 (r.adrenaline, (240, 70, 70), "ADRENALINE")):
-            self.bar(screen, x, y, w, 15, val, col, f"{label}: {val:.0f}")
+            if label == "HP" and sim.bodies:      # bar is relative to this body's maximum
+                self.bar(screen, x, y, w, 15, val, col, f"HP: {val:.0f} / {r.hp_max:.0f}", maxv=r.hp_max)
+            else:
+                self.bar(screen, x, y, w, 15, val, col, f"{label}: {val:.0f}")
             y += 18
+        if sim.bodies:
+            y = self.draw_body(screen, r, x, y)
         y += 6
 
         def cycler(table, rules, slot):
@@ -659,6 +687,37 @@ class UI:
                              ("+ADR", lambda: r.add_ccc(adr=25), False),
                              ("REVIVE", lambda: sim.revive_robot(r), r.state == "OFFLINE")], x=x, total=w)
         return y + 28
+
+    def draw_body(self, screen, r, x, y):
+        sim = self.sim
+        n = lambda v: f"{round(v, 1):g}"
+        lines = [(f"POWER {n(r.power)}  MIND {n(r.wisdom)}  SPEED {n(r.speed)}", TEXT_MAIN)]
+        if r.rclass in ROLE.ROLES:
+            lines.append((f"fit {sim.roles.fit(r, r.rclass):.1f}  skill {r.skill.get(r.rclass, 90.0):.0f}%"
+                          f"  work x{sim.roles.efficiency(r):.2f}", TEXT_DIM))
+        if r.pending_role:
+            lines.append((f"RETRAINING: {r.pending_role}  {max(0.0, r.train_timer):.0f}s", (255, 235, 140)))
+        for text, col in lines:
+            screen.blit(self.font_sm.render(text, True, col), (x, y))
+            y += 15
+        return y
+
+    def draw_census(self, screen, x, y):
+        """Who holds which job in each government; red = seats standing empty."""
+        sim = self.sim
+        for fac, seats in sim.roles.seats.items():
+            seats = sim.doctrine(fac, "seats", seats)
+            cx = x
+            items = [(FACTION_NAMES[fac][:3], FACTION_COLORS[fac])]
+            for role in ROLE.PRIORITY:
+                have = sum(1 for r in sim.robots if r.faction == fac and r.rclass == role and r.state != "OFFLINE")
+                items.append((f"{role[0]}{have}", (255, 90, 80) if have < seats.get(role, 0) else CLASS_COLORS[role]))
+            for text, col in items:
+                img = self.font_sm.render(text, True, col)
+                screen.blit(img, (cx, y))
+                cx += img.get_width() + 8
+            y += 15
+        return y
 
     def draw_status_blocks(self, screen, x, y, w):
         sim, env, pol = self.sim, self.sim.env, self.sim.pol
@@ -697,6 +756,8 @@ class UI:
             img = self.font_sm.render(label, True, FACTION_COLORS[f])
             screen.blit(img, (cx, y))
             cx += img.get_width()
+        if sim.mobility:
+            return self.draw_census(screen, x, y + 18) + 5
         return y + 20
 
     def draw_feed(self, screen, x, y, w, bottom):
@@ -761,6 +822,30 @@ class UI:
         feed_y = max(y_left, y_right + 80) + 4
         pygame.draw.line(screen, (50, 55, 70), (X, feed_y - 2), (X + W, feed_y - 2), 1)
         self.draw_feed(screen, X, feed_y + 2, W, HEIGHT - 2)
+        head = pygame.Rect(c1x - 3, 125, c1w + 3, 20)
+        if sim.selected_robot:
+            if self.show_roster:
+                self.draw_roster(screen, head)
+            self.buttons.append((head, self.toggle_roster))   # kept last: handle_event relies on it
+
+    def draw_roster(self, screen, head):
+        robots = sorted(self.sim.robots, key=lambda r: (r.faction, r.id))
+        h = 22
+        self.roster_rect = box = pygame.Rect(head.x, head.bottom + 1, PANEL_W - 24, h * len(robots) + 4)
+        pygame.draw.rect(screen, (12, 14, 20), box)
+        pygame.draw.rect(screen, (90, 110, 150), box, 1)
+        entries = []
+        for i, r in enumerate(robots):
+            rect = pygame.Rect(box.x + 2, box.y + 2 + i * h, box.w - 4, h)
+            if r is self.sim.selected_robot or rect.collidepoint(self.mouse):
+                pygame.draw.rect(screen, (55, 85, 125), rect)
+            for dx, text, col in ((6, r.name, CLASS_COLORS[r.rclass]), (110, r.rclass, CLASS_COLORS[r.rclass]),
+                                  (200, FACTION_NAMES[r.faction][:3], FACTION_COLORS.get(r.faction, TEXT_DIM)),
+                                  (250, r.state, TEXT_DIM)):
+                screen.blit(self.font_sm.render(text, True, col), (rect.x + dx, rect.y + 4))
+            entries.append((rect, lambda r=r: self.pick_robot(r)))
+        # the list sits on top: its rows win, and its frame swallows clicks meant for whatever is underneath
+        self.buttons[:0] = entries + [(box, lambda: None)]
 
     # ------------------------------------------------------------------ frame
     def draw(self, screen, fx):
