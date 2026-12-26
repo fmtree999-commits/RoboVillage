@@ -3,8 +3,6 @@ os.environ["SDL_VIDEODRIVER"] = "dummy"; os.environ["SDL_AUDIODRIVER"] = "dummy"
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import world as W, persistence
 from config import *
-from blueprints import MAP_ALPHA as _M
-ZONES, GAS_PIPES = _M["zones"], _M["gas_pipes"]
 
 DT = 1 / 30
 results = []

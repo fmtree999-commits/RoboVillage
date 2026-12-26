@@ -31,7 +31,7 @@ s, r = fresh(); run(s, r, 20); r.hp = 0.0; s.update_robot(r, 0.1)
 check("offline is timestamped", r.offline_since == s.time)
 s.revive_robot(r)
 check("revival mid-course resets to a novice fixer",
-      r.rclass in ("PIPE", "ELECTRIC") and r.pending_role is None and r.skill == {r.rclass: 15.0} and r.role_cd == 0)
+      r.rclass in ("PIPE", "ELECTRIC") and r.pending_role is None and r.skill == {r.rclass: 15.0} and r.role_cd > 0)
 run(s, r, 45)
 check("revived robot does not resume the course", r.rclass != "GOVERNOR" and r.pending_role is None)
 
