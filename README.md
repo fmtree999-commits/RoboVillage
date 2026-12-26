@@ -8,21 +8,21 @@ competing governments. Watch whether the colony finds an equilibrium - or fails.
 | folder | contents |
 |---|---|
 | `metallic_village/` | the game, the lab (experiment runner) and the tests |
-| `docs/` | `HANDOVER_0001.md` (**start here**), `design_doc.md` (design bible + roadmap with decision gates) |
+| `docs/` | `HANDOVER_0002.md` (**start here**), `design_doc.md` (design bible + roadmap with decision gates) |
 | `archive/` | a zip snapshot of v0.6 |
 
 ## Run it
 ```
-pip install -r requirements.txt
 cd metallic_village
+pip install -r requirements.txt
 python main.py                                   # the classic world
 python main.py --scenario arena_mirror --difficulty HARD --seed 7
+python main.py --scenario classic_mobile          # robots can change jobs
 python lab.py list                               # maps, colonies, scenarios
 python lab.py mirror --seeds 100                 # experiments (use a multi-core machine)
-python tests/test_engine.py && python tests/test_ui.py && python tests/test_lab.py
+python tests/test_engine.py && python tests/test_ui.py && python tests/test_lab.py && python tests/test_roles.py
 ```
 Press `H` in the game for controls.
 
 ## Status
-v0.6 (the lab bench) is complete and tested (114 tests). Step 2 (bodies and interchangeable roles) is in
-progress on the `step2-roles` branch - see section 6 of `docs/HANDOVER_0001.md` for the exact task list.
+v0.6 plus step 2 (robot bodies and changeable jobs), tested. See `docs/HANDOVER_0002.md` for results and open items.
