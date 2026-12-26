@@ -5,6 +5,7 @@ import pygame
 
 from config import *  # noqa: F401,F403
 from sprites import build_sprite_library
+import roles as ROLE
 
 T = TILE_SIZE
 ZOOMS = [1.0, 1.5, 2.0, 3.0]
@@ -392,6 +393,8 @@ class UI:
             return "X", (255, 90, 90)
         if r.is_confused():
             return "?", (255, 130, 255)
+        if r.state == "TRAINING":
+            return "^^", (255, 235, 140)
         if r.state in ("OFFLINE", "STUNNED", "CHARGING"):
             return "zZ", (250, 215, 70)
         if r.state == "HEALING":
@@ -529,6 +532,7 @@ class UI:
             ("shocks electricians; sparks ignite gas. PIPE robots are waterproof.", TEXT_DIM),
             ("Square pip on a robot: gold = Directorate, green = Commons.", TEXT_DIM),
             ("!!! rogue  || strike  ? confused  X condemned  zZ down  + working", TEXT_DIM),
+            ("^^ retraining (helpless until the course ends)", TEXT_DIM),
         ]
         w, h = 470, len(lines) * 17 + 16
         x, y = (MAP_PX - w) // 2, 70
@@ -659,8 +663,13 @@ class UI:
         for val, col, label in ((r.battery, (70, 200, 110), "BATTERY"), (r.hp, (210, 120, 90), "HP"),
                                 (r.dopamine, (65, 175, 245), "DOPAMINE"), (r.cortisol, (240, 195, 50), "CORTISOL"),
                                 (r.adrenaline, (240, 70, 70), "ADRENALINE")):
-            self.bar(screen, x, y, w, 15, val, col, f"{label}: {val:.0f}")
+            if label == "HP" and sim.bodies:      # bar is relative to this body's maximum
+                self.bar(screen, x, y, w, 15, val, col, f"HP: {val:.0f} / {r.hp_max:.0f}", maxv=r.hp_max)
+            else:
+                self.bar(screen, x, y, w, 15, val, col, f"{label}: {val:.0f}")
             y += 18
+        if sim.bodies:
+            y = self.draw_body(screen, r, x, y)
         y += 6
 
         def cycler(table, rules, slot):
@@ -678,6 +687,37 @@ class UI:
                              ("+ADR", lambda: r.add_ccc(adr=25), False),
                              ("REVIVE", lambda: sim.revive_robot(r), r.state == "OFFLINE")], x=x, total=w)
         return y + 28
+
+    def draw_body(self, screen, r, x, y):
+        sim = self.sim
+        n = lambda v: f"{round(v, 1):g}"
+        lines = [(f"POWER {n(r.power)}  MIND {n(r.wisdom)}  SPEED {n(r.speed)}", TEXT_MAIN)]
+        if r.rclass in ROLE.ROLES:
+            lines.append((f"fit {sim.roles.fit(r, r.rclass):.1f}  skill {r.skill.get(r.rclass, 90.0):.0f}%"
+                          f"  work x{sim.roles.efficiency(r):.2f}", TEXT_DIM))
+        if r.pending_role:
+            lines.append((f"RETRAINING: {r.pending_role}  {max(0.0, r.train_timer):.0f}s", (255, 235, 140)))
+        for text, col in lines:
+            screen.blit(self.font_sm.render(text, True, col), (x, y))
+            y += 15
+        return y
+
+    def draw_census(self, screen, x, y):
+        """Who holds which job in each government; red = seats standing empty."""
+        sim = self.sim
+        for fac, seats in sim.roles.seats.items():
+            seats = sim.doctrine(fac, "seats", seats)
+            cx = x
+            items = [(FACTION_NAMES[fac][:3], FACTION_COLORS[fac])]
+            for role in ROLE.PRIORITY:
+                have = sum(1 for r in sim.robots if r.faction == fac and r.rclass == role and r.state != "OFFLINE")
+                items.append((f"{role[0]}{have}", (255, 90, 80) if have < seats.get(role, 0) else CLASS_COLORS[role]))
+            for text, col in items:
+                img = self.font_sm.render(text, True, col)
+                screen.blit(img, (cx, y))
+                cx += img.get_width() + 8
+            y += 15
+        return y
 
     def draw_status_blocks(self, screen, x, y, w):
         sim, env, pol = self.sim, self.sim.env, self.sim.pol
@@ -716,6 +756,8 @@ class UI:
             img = self.font_sm.render(label, True, FACTION_COLORS[f])
             screen.blit(img, (cx, y))
             cx += img.get_width()
+        if sim.mobility:
+            return self.draw_census(screen, x, y + 18) + 5
         return y + 20
 
     def draw_feed(self, screen, x, y, w, bottom):

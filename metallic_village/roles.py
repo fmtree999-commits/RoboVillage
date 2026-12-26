@@ -224,7 +224,7 @@ class RoleMarket:
             r.rclass = max(FIXERS, key=lambda k: seats.get(k, 0) - have[k])
             r.cls_rules = dict(BP.STANDARD_RULES[r.rclass][1])
         r.skill, r.rule_memory = {r.rclass: 15.0}, {}
-        r.pending_role, r.train_timer, r.role_cd = None, 0.0, 0.0
+        r.pending_role, r.train_timer = None, 0.0     # role_cd stays: a reset is no shortcut back up
         sim.popup(r.x, r.y - 1, "RESET", (255, 110, 90))
         sim.log(f"RESET: {r.name} is re-activated reset: a novice {r.rclass}", 2, "LIFE", (r.x, r.y))
         sim.role_log.append((round(sim.time, 1), r.name, old, r.rclass, "reset"))
