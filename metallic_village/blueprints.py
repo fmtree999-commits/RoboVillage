@@ -257,6 +257,20 @@ SCENARIOS = {
 }
 
 
+def with_flags(base, name, description, **flags):
+    """A copy of a scenario with step 2 switches turned on."""
+    return {**copy.deepcopy(SCENARIOS[base]), "name": name, "description": description, **flags}
+
+
+for _args, _flags in (
+        (("classic", "classic_mobile", "Classic, with varied bodies and changeable jobs."), {"mobility": True}),
+        (("arena_mirror", "arena_bodies", "Mirrored colonies with varied bodies and fixed jobs."),
+         {"bodies": True, "varied_bodies": True}),
+        (("arena_mirror", "arena_mobile", "Mirrored colonies with varied bodies and changeable jobs."),
+         {"mobility": True, "varied_bodies": True})):
+    SCENARIOS[_args[1]] = with_flags(*_args, **_flags)
+
+
 def swap_territories(sc):
     """Same colonies, swapped homes: separates 'who they are' from 'where they live'."""
     out = copy.deepcopy(sc)

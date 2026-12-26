@@ -81,6 +81,10 @@ class FX:
             self.beam(x1, y1, x2, y2, 0.45, ev.get("color", (255, 80, 80)), "laser")
             self.burst(x2, y2, 14, (255, 255, 200), 90, 0.5, 1, 100)
             self.ring(x2, y2, 4, 20, 0.35, ev.get("color", (255, 80, 80)))
+        elif k == "promote":
+            x, y = tc(ev["x"], ev["y"])
+            self.ring(x, y, 3, 30, 0.7, (255, 235, 140))
+            self.burst(x, y, 14, (255, 235, 140), 70, 0.7, 1, -60)
         elif k == "rescue":
             x1, y1 = tc(ev["x1"], ev["y1"])
             x2, y2 = tc(ev["x2"], ev["y2"])
