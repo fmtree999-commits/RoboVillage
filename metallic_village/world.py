@@ -358,7 +358,7 @@ class Simulation:
         for r in self.robots:
             if r.state == "OFFLINE" or r.rclass not in FAULT_KINDS:
                 continue
-            for f in self.critical:
+            for f in sorted(self.critical):   # set order varies between processes
                 if f[2] in FAULT_KINDS[r.rclass] and f not in r.known_faults:
                     t = self.grid[f[0]][f[1]]
                     if t.health < 65.0 and not self.fault_resolved(f):
