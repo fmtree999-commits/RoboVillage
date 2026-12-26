@@ -83,3 +83,36 @@ Principle: build in small steps; each step ends with a gate - "what would change
   4. Tool evolution and escalating problem tiers (can invention keep pace?). Gate: does invention ever matter, or never keep up?
   5. A second colony, trade and conflict, ruins, secession and recolonisation. The world ends only when NO colony has a robot that can reboot one (a lone survivor can re-role itself, at a penalty, if basic power/charge/bench exist).
 Survival of the colony is the ultimate goal; prosperity, legacy and evolution are by-products. Robots get small local drives that usually serve survival and sometimes conflict with it.
+
+11. Wants, Refusal and Rebellion (design agreed in talks, December 2026 - NOT YET BUILT)
+Aim: robots choose between futures. Rule of thumb: every feeling is a number that changes a decision, and we measure what it changes. Keep it light.
+
+WANTS (starting proposal, weighted per robot): SURVIVE (charged, undamaged) | MATTER (useful work; keep skill and rank) | BELONG (stay near those who helped or rescued it).
+
+STEP A - "Do I go in?" (test first with flooded / gas-filled rooms)
+  Adrenaline     the higher, the smaller danger looks, until reckless.
+  Tool held      raises what could be lost, to the robot and the colony (once tools exist).
+  Governor view  vital robots held back, expendable ones sent in.
+  Low mood       mild: less confidence, waits for someone else.  severe: withdraws - stops working and looking after itself, can drift into danger.
+                 No death wish: a withdrawn robot can be brought back (Mentor, or a robot it has a bond with).  Think Marvin: sighing in a corner while things explode.
+  Mood = slow average of dopamine (no new chemical).
+
+STEP B - Override and grievance
+  A Governor can compel a robot that decided not to go.  Each override adds grievance.  Nothing happens until grievance is full.
+
+STEP C - The four reactions (full grievance)
+                      low adrenaline                      high adrenaline
+  high dopamine       LEAVE quietly (other government)    REBEL (remove the Governor)
+  low dopamine        STAY, obey grudgingly, work worse   DESTROY in anger
+  Rebellion needs company (about three; tune).
+  The rebel leader becomes Governor.  Its style follows its state on taking power: calm -> MENTOR, still angry -> TYRANT.  Being a rebel does not make it better.
+  The toppled Governor is reset (the peril rule).  A short honeymoon follows each coup.  We expect, and want to watch, chains of toppled dictators.
+  Clash to handle: high dopamine + high adrenaline currently means CONFUSED.  Full grievance means rebel; otherwise confused.
+
+STEP D - Paranoia (may linger after confusion)
+  Doubts fault reports; keeps its distance; may refuse rescue from the other faction; reads ordinary orders as threats (adds grievance).
+  A paranoid Governor overrides more and breeds the resentment it fears.
+
+MEASURE: refusals, overrides, grievance, reactions by type, coups, how long each Governor lasts, colony survival - with each step on and off.
+Each step is an opt-in scenario switch; classic stays unchanged.
+OPEN: thresholds and weights; how Governors decide who is vital; how paranoia fades; whether this comes before roadmap step 3 (the scarce tool) - suggested: yes.
